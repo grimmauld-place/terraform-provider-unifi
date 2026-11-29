@@ -34,7 +34,8 @@ var (
 	wanV6NetworkGroupRegexp   = regexp.MustCompile("wan[2]?")
 	validateWANV6NetworkGroup = validation.StringMatch(wanV6NetworkGroupRegexp, "invalid WANv6 network group")
 
-	ipV6InterfaceTypeRegexp   = regexp.MustCompile("none|pd|static")
+	// "" is what the controller stores on WAN networks; it must round-trip on import.
+	ipV6InterfaceTypeRegexp   = regexp.MustCompile("^(|none|pd|static|single_network)$")
 	validateIpV6InterfaceType = validation.StringMatch(ipV6InterfaceTypeRegexp, "invalid IPv6 interface type")
 
 	// This is a slightly larger range than the UI, it includes some reserved ones, so could be tightened up.
@@ -119,7 +120,9 @@ func ResourceNetwork() *schema.Resource {
 					"Network groups help organize and apply policies to multiple networks.",
 				Type:     schema.TypeString,
 				Optional: true,
-				Default:  "LAN",
+				// Computed, not Default "LAN": WAN networks store "" here, and a
+				// default would rewrite them to LAN on the next apply.
+				Computed: true,
 			},
 			"dhcp_start": {
 				Description: "The starting IPv4 address of the DHCP range. Examples:\n" +
@@ -296,9 +299,11 @@ func ResourceNetwork() *schema.Resource {
 					"* `static` - Static IPv6 addressing\n" +
 					"* `pd` - Prefix Delegation from upstream\n\n" +
 					"Choose based on your IPv6 deployment strategy and ISP capabilities.",
-				Type:         schema.TypeString,
-				Optional:     true,
-				Default:      "none",
+				Type:     schema.TypeString,
+				Optional: true,
+				// Computed, not Default "none": an omitted value keeps what the
+				// controller stores ("" on WAN networks) instead of writing "none".
+				Computed:     true,
 				ValidateFunc: validateIpV6InterfaceType,
 			},
 			"ipv6_static_subnet": {
