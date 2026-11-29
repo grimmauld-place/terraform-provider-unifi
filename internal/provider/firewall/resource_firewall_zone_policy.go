@@ -28,6 +28,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"maps"
+	"strings"
 )
 
 var (
@@ -542,7 +543,8 @@ func (m *FirewallZonePolicyModel) Merge(ctx context.Context, other interface{}) 
 	diags.Append(m.mergeSchedule(ctx, model)...)
 
 	// Set ConnectionStates
-	if model.ConnectionStateType == "custom" {
+	// The controller returns CUSTOM (uppercase), matching the schema validator.
+	if strings.EqualFold(model.ConnectionStateType, "CUSTOM") {
 		connectionStates, d := types.ListValueFrom(ctx, types.StringType, model.ConnectionStates)
 		diags.Append(d...)
 		m.ConnectionStates = connectionStates
